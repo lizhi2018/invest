@@ -1,3 +1,3 @@
 import './style.css';
-export const metadata = { title: 'Notate Invest | 美股投研', description: '美股行情与财报分析工作台' };
-export default function Layout({children}) {return <html lang="zh-CN"><body>{children}</body></html>}
+export const metadata = { title: 'Notate Invest | U.S. Equity Research', description: 'U.S. stock prices and SEC filing analysis' };
+export default function Layout({children}) {return <html lang="en"><body>{children}</body></html>}
