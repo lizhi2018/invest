@@ -72,9 +72,14 @@ export default function Dashboard(){
   },[watchlist,firstIndex,offPageTicker,attempt,session]);
   const stock=stocks[ticker], messages=threads[ticker]||[];
   const eps=stock?.annual_diluted_eps;
+  const marketCapNote=stock&&stock.market_cap==null?'Compatible share count unavailable':null;
   const peNote=stock&&stock.pe_ratio==null
-    ? eps==null?'Annual EPS unavailable':'Annual EPS: '+usd.format(eps)
+    ? eps==null?'Compatible annual EPS unavailable':'Annual EPS: '+usd.format(eps)
     : null;
+  const hasPartialHigh=stock?.available_history_high!=null;
+  const highLabel=hasPartialHigh?'Available History High':'52-Week High';
+  const high=stock?.week_52_high??stock?.available_history_high;
+  const highNote=hasPartialHigh?'Since '+stock.available_history_start:null;
   function select(code){setTicker(code);setDraft('');}
   async function add(event){
     event.preventDefault();
@@ -140,7 +145,7 @@ export default function Dashboard(){
     </aside>
     {ticker?<><section className="overview" aria-busy={!stock&&!errors[ticker]}>
       <div className="stockhead"><div><div className="symbol">{ticker} {stock?.exchange&&<span>{stock.exchange}</span>}</div><h1>{companies[ticker]||stock?.company_name||ticker}</h1></div><div className="headline"><strong>{stock?usd.format(stock.price):'—'}</strong><span className={stock?(stock.change>=0?'up':'down'):''}>{stock?(stock.change>=0?'+':'')+stock.change.toFixed(2)+'%':'—'}</span></div></div>
-      <div className="metrics">{[['Est. Market Cap',stock?.market_cap],['P/E · Annual EPS',stock?.pe_ratio,peNote],['52-Week High',stock?.week_52_high]].map(([label,value,note])=><div className="metric" key={label}><span>{label}</span><strong>{value==null?'—':typeof value==='number'?number.format(value):value}</strong>{note&&<small>{note}</small>}</div>)}</div>
+      <div className="metrics">{[['Est. Market Cap',stock?.market_cap,marketCapNote],['P/E · Annual EPS',stock?.pe_ratio,peNote],[highLabel,high,highNote]].map(([label,value,note])=><div className="metric" key={label}><span>{label}</span><strong>{value==null?(note?'N/A':'—'):typeof value==='number'?number.format(value):value}</strong>{note&&<small>{note}</small>}</div>)}</div>
       <section className="chart"><header><div><h2>Closing Price</h2><p>Last 30 calendar days · USD</p></div><span className="pill"><Database size={13}/> {stock?.source||'Daily prices'}</span></header>
       {stock&&<><div className="plot"><ResponsiveContainer width="100%" height="100%"><AreaChart data={stock.history} margin={{top:12,right:8,left:3,bottom:0}}><defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#38dfbb" stopOpacity={.28}/><stop offset="100%" stopColor="#38dfbb" stopOpacity={.015}/></linearGradient></defs><CartesianGrid vertical={false} stroke="#273545" strokeDasharray="4 5"/><XAxis dataKey="date" tickFormatter={v=>v.slice(5)} minTickGap={29} tickLine={false} axisLine={false} tick={{fill:'#9daebf',fontSize:12}}/><YAxis domain={['auto','auto']} width={57} tickFormatter={v=>'$'+number.format(v)} tickLine={false} axisLine={false} tick={{fill:'#9daebf',fontSize:12}}/><Tooltip formatter={v=>[usd.format(v),'Close']} contentStyle={{background:'#131f2b',border:'1px solid #35485a',borderRadius:8}}/><Area dataKey="close" type="monotone" stroke="#38dfbb" strokeWidth={2.5} fill="url(#fill)" isAnimationActive={false}/></AreaChart></ResponsiveContainer></div><footer>{stock.history.at(-1)?.date} close · {stock.mode==='sample'?'Sample data':'End-of-day data'}</footer></>}
       {!stock&&(errors[ticker]?<div className="chartempty"><p>{errors[ticker]}</p><button onClick={()=>{setErrors({});setAttempt(n=>n+1);}}>Try again</button></div>:<div className="skeleton" role="status" aria-label="Loading price chart"/>)}

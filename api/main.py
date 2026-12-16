@@ -272,6 +272,7 @@ async def stock(ticker: str, request: Request):
 
     price = bars[-1]["close"]
     year_highs = [row["high"] for row in bars if row["date"] >= year_start]
+    has_full_year = bars[0]["date"] <= year_start
     company_name = None
     if mode == "sample":
         shares, eps = SAMPLE_FUNDAMENTALS[ticker]
@@ -289,7 +290,9 @@ async def stock(ticker: str, request: Request):
         "market_cap": compact_dollars(price * shares) if shares else None,
         "pe_ratio": round(price / eps, 2) if eps and eps > 0 else None,
         "annual_diluted_eps": eps,
-        "week_52_high": max(year_highs) if bars[0]["date"] <= year_start else None,
+        "week_52_high": max(year_highs) if has_full_year else None,
+        "available_history_high": None if has_full_year else max(year_highs),
+        "available_history_start": None if has_full_year else bars[0]["date"],
         "history": recent, "mode": mode, "source": source,
     }
     market_cache[ticker] = result
