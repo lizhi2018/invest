@@ -25,6 +25,10 @@
 .watch-row .quote{padding-right:33px}
 .watch-remove{display:grid;place-items:center;position:absolute;right:4px;top:50%;transform:translateY(-50%);height:26px;width:26px;padding:0;border:0;border-radius:5px;background:transparent;color:var(--muted)}
 .watch-remove:hover{color:var(--red);background:#2c222d}
+.watch-pagination{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-top:1px solid var(--line);color:var(--muted);font-size:.82rem;grid-column:1/-1}
+.watch-pagination button{display:grid;place-items:center;width:32px;height:32px;background:#16212e;border:1px solid #354658;border-radius:6px;color:var(--white)}
+.watch-pagination button:hover:not(:disabled){border-color:var(--mint);color:var(--mint)}
+.watch-pagination button:disabled{opacity:.4;cursor:default}
 .empty-watch{padding:36px 20px;color:var(--muted)}
 .empty-watch h1{color:var(--white);font-size:1.5rem}
 @media(max-width:720px){.watch .watch-add,.watch .watch-error{grid-column:1/-1}.watch-row .quote{height:100%;padding-right:22px}.watch-remove{width:23px;right:1px;top:14px}}

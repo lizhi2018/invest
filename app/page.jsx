@@ -1,11 +1,12 @@
 'use client';
 import {useEffect,useState} from 'react';
-import {Activity, ArrowUpRight, BarChart3, Database, LoaderCircle, LogOut, Plus, Send, Sparkles, X} from 'lucide-react';
+import {Activity, ArrowUpRight, BarChart3, ChevronLeft, ChevronRight, Database, LoaderCircle, LogOut, Plus, Send, Sparkles, X} from 'lucide-react';
 import {Area,AreaChart,CartesianGrid,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts';
 import Markdown from 'react-markdown';
 
 const companies={AAPL:'Apple Inc.',TSLA:'Tesla, Inc.',NVDA:'NVIDIA Corporation'};
 const defaults=Object.keys(companies);
+const watchlistPageSize=6;
 const storageKey='notate-invest-watchlist';
 const validCode=/^[A-Z][A-Z0-9]{0,5}(?:[.-][A-Z]{1,2})?$/;
 const questions=['Summarize the latest filing','Analyze operating cash flow','How did revenue and net income perform?'];
@@ -21,9 +22,14 @@ async function request(path,options){
 export default function Dashboard(){
   const [session,setSession]=useState('checking'),[loggingOut,setLoggingOut]=useState(false),[logoutError,setLogoutError]=useState('');
   const [watchlist,setWatchlist]=useState(null);
+  const [pageIndex,setPageIndex]=useState(0);
   const [ticker,setTicker]=useState('AAPL'),[stocks,setStocks]=useState({}),[errors,setErrors]=useState({}),[attempt,setAttempt]=useState(0);
   const [symbol,setSymbol]=useState(''),[adding,setAdding]=useState(false),[watchError,setWatchError]=useState('');
   const [draft,setDraft]=useState(''),[threads,setThreads]=useState({}),[pending,setPending]=useState({});
+  const pageCount=Math.max(1,Math.ceil((watchlist??defaults).length/watchlistPageSize));
+  const firstIndex=pageIndex*watchlistPageSize;
+  const visibleCodes=(watchlist??defaults).slice(firstIndex,firstIndex+watchlistPageSize);
+  const offPageTicker=visibleCodes.includes(ticker)?'':ticker;
   useEffect(()=>{
     const controller=new AbortController();
     function check(){
@@ -47,10 +53,15 @@ export default function Dashboard(){
     setWatchlist(codes);setTicker(codes[0]||'');
   },[]);
   useEffect(()=>{
-    if(watchlist===null||session!=='active')return;
+    if(watchlist===null)return;
     try{localStorage.setItem(storageKey,JSON.stringify(watchlist));}catch{}
+  },[watchlist]);
+  useEffect(()=>{
+    if(watchlist===null||session!=='active')return;
     const controller=new AbortController();
-    for(const code of watchlist){
+    const pageCodes=watchlist.slice(firstIndex,firstIndex+watchlistPageSize);
+    if(offPageTicker)pageCodes.push(offPageTicker);
+    for(const code of pageCodes){
       request('/api/stock/'+code,{signal:controller.signal}).then(stock=>{
         setStocks(old=>({...old,[code]:stock}));
         setErrors(old=>({...old,[code]:null}));
@@ -58,7 +69,7 @@ export default function Dashboard(){
         .catch(error=>{if(error.name!=='AbortError')setErrors(old=>({...old,[code]:error.message}));});
     }
     return ()=>controller.abort();
-  },[watchlist,attempt,session]);
+  },[watchlist,firstIndex,offPageTicker,attempt,session]);
   const stock=stocks[ticker], messages=threads[ticker]||[];
   const eps=stock?.annual_diluted_eps;
   const peNote=stock&&stock.pe_ratio==null
@@ -70,19 +81,26 @@ export default function Dashboard(){
     if(adding||watchlist===null)return;
     const code=symbol.trim().toUpperCase().replace('.','-');
     if(!validCode.test(code)){setWatchError('Enter a U.S. ticker, such as MSFT.');return;}
-    if(watchlist.includes(code)){select(code);setSymbol('');setWatchError('');return;}
+    const existingIndex=watchlist.indexOf(code);
+    if(existingIndex>=0){
+      setPageIndex(Math.floor(existingIndex/watchlistPageSize));
+      select(code);setSymbol('');setWatchError('');return;
+    }
     setAdding(true);setWatchError('');
     try{
       const quote=await request('/api/stock/'+code);
       setStocks(old=>({...old,[code]:quote}));
-      setWatchlist(old=>[code,...old]);select(code);setSymbol('');
+      setWatchlist(old=>[code,...old]);setPageIndex(0);select(code);setSymbol('');
     }catch(error){setWatchError(error.message);}
     finally{setAdding(false);}
   }
   function remove(code){
     const next=watchlist.filter(item=>item!==code);
+    const lastIndex=Math.max(0,Math.ceil(next.length/watchlistPageSize)-1);
+    const nextPage=Math.min(pageIndex,lastIndex);
     setWatchlist(next);
-    if(ticker===code)select(next[0]||'');
+    setPageIndex(nextPage);
+    if(ticker===code)select(next[nextPage*watchlistPageSize]||'');
   }
   async function logout(){
     if(loggingOut)return;
@@ -112,8 +130,13 @@ export default function Dashboard(){
     <form className="watch-add" onSubmit={add}><input aria-label="U.S. ticker symbol" placeholder="e.g. MSFT" value={symbol} onChange={e=>{setSymbol(e.target.value.toUpperCase());setWatchError('');}} maxLength={9} autoComplete="off" spellCheck={false}/><button type="submit" aria-label="Add to watchlist" title="Add to watchlist" disabled={adding||!symbol.trim()}>{adding?<LoaderCircle size={16}/>:<Plus size={17}/>}</button></form>
     {watchError&&<p className="watch-error" role="alert">{watchError}</p>}
     <div className="watchlabels"><span>Ticker</span><span>Close / Change</span></div>
-    {(watchlist??defaults).map(code=>{const row=stocks[code], name=companies[code]||row?.company_name;return <div className="watch-row" key={code}><button type="button" className={'quote '+(ticker===code?'selected':'')} aria-pressed={ticker===code} onClick={()=>select(code)}>
+    {visibleCodes.map(code=>{const row=stocks[code], name=companies[code]||row?.company_name;return <div className="watch-row" key={code}><button type="button" className={'quote '+(ticker===code?'selected':'')} aria-pressed={ticker===code} onClick={()=>select(code)}>
     <span><strong>{code}</strong>{name&&<small title={name}>{name}</small>}</span><span><strong>{row?usd.format(row.price):'—'}</strong><small className={row?(row.change>=0?'up':'down'):''}>{row?(row.change>=0?'+':'')+row.change.toFixed(2)+'%':'—'}</small></span></button><button type="button" className="watch-remove" aria-label={'Remove '+code} title={'Remove '+code} onClick={()=>remove(code)} disabled={watchlist===null}><X size={14}/></button></div>;})}
+    {pageCount>1&&<nav className="watch-pagination" aria-label="Watchlist pagination">
+      <button type="button" aria-label="Previous page" disabled={pageIndex===0} onClick={()=>setPageIndex(index=>index-1)}><ChevronLeft size={17}/></button>
+      <span aria-live="polite">Page {pageIndex+1} of {pageCount}</span>
+      <button type="button" aria-label="Next page" disabled={pageIndex===pageCount-1} onClick={()=>setPageIndex(index=>index+1)}><ChevronRight size={17}/></button>
+    </nav>}
     </aside>
     {ticker?<><section className="overview" aria-busy={!stock&&!errors[ticker]}>
       <div className="stockhead"><div><div className="symbol">{ticker} {stock?.exchange&&<span>{stock.exchange}</span>}</div><h1>{companies[ticker]||stock?.company_name||ticker}</h1></div><div className="headline"><strong>{stock?usd.format(stock.price):'—'}</strong><span className={stock?(stock.change>=0?'up':'down'):''}>{stock?(stock.change>=0?'+':'')+stock.change.toFixed(2)+'%':'—'}</span></div></div>
