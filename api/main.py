@@ -272,18 +272,23 @@ async def stock(ticker: str, request: Request):
 
     price = bars[-1]["close"]
     year_highs = [row["high"] for row in bars if row["date"] >= year_start]
+    company_name = None
     if mode == "sample":
         shares, eps = SAMPLE_FUNDAMENTALS[ticker]
     else:
         try:
-            shares, eps = reported_fundamentals(await company_facts(request.app.state.http, ticker))
+            filing_facts = await company_facts(request.app.state.http, ticker)
+            company_name = filing_facts.get("entityName")
+            shares, eps = reported_fundamentals(filing_facts)
         except HTTPException:
             shares, eps = None, None
     result = {
         "ticker": ticker, "price": price, "exchange": meta.get("exchange"),
+        "company_name": company_name,
         "change": round((price / bars[-2]["close"] - 1) * 100, 2),
         "market_cap": compact_dollars(price * shares) if shares else None,
         "pe_ratio": round(price / eps, 2) if eps and eps > 0 else None,
+        "annual_diluted_eps": eps,
         "week_52_high": max(year_highs) if bars[0]["date"] <= year_start else None,
         "history": recent, "mode": mode, "source": source,
     }

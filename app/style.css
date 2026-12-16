@@ -8,6 +8,8 @@
 .login-form input:focus-visible{outline:2px solid var(--mint);outline-offset:1px}
 .login-shell .login-form button{display:flex;justify-content:center;gap:8px;margin-top:7px;height:42px;font-weight:650}
 .login-error,.logout-error{color:var(--red);font-size:.875rem}
+.quote span:first-child,.stockhead > div:first-child{min-width:0;overflow-wrap:anywhere}
+.metric small{display:block;margin-top:2px;color:var(--muted);font-size:.75rem}
 .logout-error{text-align:right;margin:8px clamp(18px,4vw,57px) 0}
 .logout{display:flex;align-items:center;gap:6px;white-space:nowrap;border:1px solid #354658;border-radius:7px;background:#16212e;padding:5px 9px;font-size:.85rem}
 .logout:hover{border-color:var(--mint);color:var(--mint)}
